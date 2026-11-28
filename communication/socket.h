@@ -27,12 +27,13 @@ typedef struct soc_client_socket soc_client_socket;
 /**
  * @brief helper function to make a socket and bind to a port
  *
+ * @param **server_soc ~ dbl ptr because of opaque ptr
  * @param SOC_PROTOCOL_FAMILY choosing between TCP vs UDP
  * @param SOC_ADDRESS_FAMILY choosing IPv4, IPv6, or Local
  * @param int port to bind to
  * @return instant of server_socket that is binded to given port, NULL if the code fail
  */
-soc_server_socket *soc_create_server_socket(SOC_PROTOCOL_FAMILY, SOC_ADDRESS_FAMILY, int);
+int soc_create_server_socket(soc_server_socket **, SOC_PROTOCOL_FAMILY, SOC_ADDRESS_FAMILY, int);
 
 
 /**
