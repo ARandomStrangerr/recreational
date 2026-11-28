@@ -23,7 +23,10 @@ struct soc_client_socket {
 };
 
 
-soc_server_socket *soc_create_server_socket(SOC_PROTOCOL_FAMILY protocol_type, SOC_ADDRESS_FAMILY address_type, int port){
+int soc_create_server_socket(soc_server_socket **server_soc, SOC_PROTOCOL_FAMILY protocol_type, SOC_ADDRESS_FAMILY address_type, int port){
+	// ----- check params -----
+	if (server_soc == NULL) return -1;
+
 	int sys_protocol_type;
 	int sys_family_type;
 
@@ -35,7 +38,7 @@ soc_server_socket *soc_create_server_socket(SOC_PROTOCOL_FAMILY protocol_type, S
 			sys_protocol_type = SOCK_DGRAM;
 			break;
 		default:
-			return NULL;
+			return -1;
 	}
 
 	switch (address_type) {
@@ -47,13 +50,13 @@ soc_server_socket *soc_create_server_socket(SOC_PROTOCOL_FAMILY protocol_type, S
 			break;
 		default:
 			// not supported yet
-			return NULL;
+			return -2;
 	}
 
 	// 1. create socket - the receptionist
 	int socket_df = socket(sys_family_type, sys_protocol_type, 0);
 	if (socket_df < 0){
-		return  NULL;
+		return  -3;
 	}
 
 	// 2. bind the above socket to a port - give a position where receptionist greet incoming people
@@ -81,26 +84,26 @@ soc_server_socket *soc_create_server_socket(SOC_PROTOCOL_FAMILY protocol_type, S
 		default:
 			// not supported yet
 			close(socket_df);
-			return NULL;
+			return -1;
 	}
 
 	int bind_result = bind(socket_df, addr, addr_len);
 	if (bind_result < 0) {
 	    close(socket_df);
-		return NULL;
+		return -5;
 	}
 
-	soc_server_socket *new_socket = malloc(sizeof(soc_server_socket));
-	if (new_socket == NULL) {
+	*server_soc = malloc(sizeof(soc_server_socket));
+	if (server_soc == NULL) {
 		close(socket_df);
-		return NULL;
+		return -6;
 	}
-	new_socket -> socket_fd = socket_df;
-	new_socket -> port = port;
-	new_socket -> protocol_type = protocol_type;
-	new_socket -> address_type = address_type;
-	new_socket -> max_queue = -1;
-	return new_socket;
+	(*server_soc) -> socket_fd = socket_df;
+	(*server_soc) -> port = port;
+	(*server_soc) -> protocol_type = protocol_type;
+	(*server_soc) -> address_type = address_type;
+	(*server_soc) -> max_queue = -1;
+	return 1;
 }
 
 
@@ -108,6 +111,7 @@ int soc_start_listen(soc_server_socket *soc, int max_queue){
 	if (soc == NULL || soc -> protocol_type != SOC_TCP){
 		return -1;
 	}
+
 	int listen_status = listen(soc -> socket_fd, max_queue);
 	if (listen_status < 0){
 		return -1;
