@@ -40,7 +40,7 @@ void *log_read(void *arg) {
 		size_t offset = 0;
 		while (offset < length) {
 			const char *current_msg = temp_buffer + offset;
-			size_t msg_len = strlen(temp_buffer);
+			size_t msg_len = strlen(current_msg);
 			printf("%s\n", current_msg);
 			offset += msg_len + 1;
 		}
