@@ -13,10 +13,7 @@ typedef struct __attribute__((__packed__)) {
 } soc_management_header;
 
 
-typedef struct {
-	size_t module_name_length;
-	size_t module_params_length;
-}  soc_management_handshake_header;
+typedef struct soc_management_handshake_header soc_management_handshake_header;
 
 
 /**
@@ -64,13 +61,6 @@ void *soc_management_handshake(void *);
  * @param arg soc_server_socket ptr instance
  */
 void *soc_management_acceptor(void *);
-
-/**
- * @brief
- * function complies with thread signature.
- * this function will handle handshake from unregistered sockets.
- */
-void *soc_management_handshake(void *);
 
 /**
  * @brief
