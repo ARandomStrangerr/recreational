@@ -32,14 +32,14 @@ int main() {
 	pthread_t handshake_thread;
 	int timeout = 5;
 	pthread_create(&handshake_thread, NULL, soc_management_handshake, &timeout);
-//
-// 	// ----- initiate thread for request handler -----
-// 	pthread_t handler_thread;
-// 	pthread_create(&handler_thread, NULL, soc_management_request_handler, NULL);
+
+	// ----- initiate thread for request handler -----
+	pthread_t handler_thread;
+	pthread_create(&handler_thread, NULL, soc_management_request_handler, NULL);
 
 	// -----join threads -----
 	pthread_join(log_consumer_thread, NULL);
 	pthread_join(acceptor_thread, NULL);
 	pthread_join(handshake_thread, NULL);
-	// pthread_join(handler_thread, NULL);
+	pthread_join(handler_thread, NULL);
 }
