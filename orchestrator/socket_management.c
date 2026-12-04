@@ -194,6 +194,9 @@ void *soc_management_handshake(void *arg){
 
 
 void *soc_management_request_handler(void* arg) {
+	// ----- msg log buffer declare -----
+	char log_msg_buffer[256];
+
 	if (verified_queue_fd == -1) return NULL;
 
 	struct kevent active_events[MAX_EVENTS];
@@ -214,23 +217,22 @@ void *soc_management_request_handler(void* arg) {
 			header.to_length = ntohl(header.to_length);
 			header.status = ntohl(header.status);
 			// ----- log the answer -----
-			char buffer[120];
-			sprintf(buffer, "module said: to_module_name_length = %d, msg_body_size = %d, staus = %d, UUID = %s", header.to_length, header.body_size, header.status, header.uuid);
-			log_write(LOG_INFO, buffer);
+			sprintf(log_msg_buffer, "Orchestrator - request handler - %s | uuid = %s | status = %d | to_module_name_length = %d | body_length = %d", from_entry ->  module_name, header.uuid , header.status, header.to_length, header.body_size);
+			log_write(LOG_INFO, log_msg_buffer);
 
 			// ----- read to module name -----
 			char to_module_name[header.to_length + 1];
 			soc_read(soc, &to_module_name, header.to_length);
 			to_module_name[header.to_length] = '\0';
-			sprintf(buffer, "module said: the following msg to module '%s'", to_module_name);
-			log_write(LOG_INFO, buffer);
+			sprintf(log_msg_buffer, "Orchestrator - request handler - %s - uuid = %s | to_name = %s", from_entry->module_name, header.uuid, to_module_name);
+			log_write(LOG_INFO, log_msg_buffer);
 
 			// ----- read body -----
 			char body[header.body_size + 1];
 			soc_read(soc, &body, header.body_size);
 			body[header.body_size] = '\0';
-			sprintf(buffer, "module said: the body msg is '%s'", body);
-			log_write(LOG_INFO, buffer);
+			sprintf(log_msg_buffer, "Orchestrator - request handler - %s - uuid = %s | body =`%s`", from_entry->module_name, header.uuid, body);
+			log_write(LOG_INFO, log_msg_buffer);
 
 			soc_management_socket_entry *to_entry;
 
