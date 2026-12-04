@@ -140,4 +140,6 @@ int soc_get_client_fd(const soc_client_socket *);
  * -5 when fail to malloc soc_client_socket
  */
 int soc_create_connect_client_socket(soc_client_socket **, SOC_PROTOCOL_FAMILY, SOC_ADDRESS_FAMILY, const char *, int);
+
+int soc_get_connection_info( soc_client_socket **, char *, int *);
 #endif

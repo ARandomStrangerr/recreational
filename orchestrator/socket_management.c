@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/event.h>
 #include "../structure/uthash.h"
@@ -15,8 +16,9 @@
 typedef struct {
 	soc_client_socket *soc;
 	char *module_name;
-	char **module_params;
 	uint8_t *msg;
+	int local_port;
+	char peer_addr[64];
 	size_t msg_size;
 	size_t received;
 	UT_hash_handle hh;
@@ -71,15 +73,15 @@ int soc_management_initiate_verified_socket_queue() {
  * -3 if the fail to get socket_df
  * -4 if fail to push the socket into queue
  */
-static int soc_management_register_watch_socket(const soc_client_socket *soc, int queue_fd){
+static int soc_management_register_watch_socket(const soc_management_socket_entry *socket_entry, int queue_fd){
 	if (queue_fd == -1) return -1;
-	if (soc == NULL) return -2;
+	if (socket_entry == NULL) return -2;
 
-	int soc_fd = soc_get_client_fd(soc);
+	int soc_fd = soc_get_client_fd(socket_entry -> soc);
 	if (soc_fd < 0) return -3;
 
 	struct kevent change_event;
-	EV_SET(&change_event, soc_fd, EVFILT_READ, EV_ADD | EV_ENABLE, 0, 0, (void *)soc);
+	EV_SET(&change_event, soc_fd, EVFILT_READ, EV_ADD | EV_ENABLE, 0, 0, (void *)socket_entry);
 	int push_status = kevent(queue_fd, &change_event, 1, NULL, 0, NULL);
 	if (push_status < 0) return -4;
 	return 1;
@@ -98,14 +100,14 @@ static int soc_management_register_watch_socket(const soc_client_socket *soc, in
  * -2 ~ fail to get client socket
  * -3 ~ fail to remove socket from queue
  */
-static int soc_management_withdraw_watch_socket(const soc_client_socket *soc, int queue_df){
-	if (queue_df == -1 || soc == NULL) return -1;
+static int soc_management_withdraw_watch_socket(const soc_management_socket_entry *socket_entry, int queue_df){
+	if (queue_df == -1 || socket_entry == NULL) return -1;
 
-	int soc_fd = soc_get_client_fd(soc);
+	int soc_fd = soc_get_client_fd(socket_entry->soc);
 	if (soc_fd < 0) return -2;
 
 	struct kevent delete_event;
-	EV_SET(&delete_event, soc_fd, EVFILT_READ, EV_DELETE, 0, 0, (void *)soc);
+	EV_SET(&delete_event, soc_fd, EVFILT_READ, EV_DELETE, 0, 0, (void *)socket_entry);
 	int delete_status = kevent(queue_df, &delete_event, 1, NULL, 0, NULL);
 	if (delete_status < 0) return -3;
 
@@ -114,6 +116,9 @@ static int soc_management_withdraw_watch_socket(const soc_client_socket *soc, in
 
 
 void *soc_management_handshake(void *arg){
+	// ----- log msg buffer -----
+	char log_msg_buffer[256];
+
 	// ----- check verified and unverified queue is intialized -----
 	if (unverified_queue_fd == -1 || verified_queue_fd == -1) {
 		return NULL;
@@ -133,13 +138,14 @@ void *soc_management_handshake(void *arg){
 		int ready_count = kevent(unverified_queue_fd, NULL, 0, active_events, MAX_EVENTS, &timeout); // wait for maximum `timeout`, then get a list of sockets that have message ready
 
 		for (int i = 0; i < ready_count; i++) { // itereate through ready sockets
-			soc_client_socket *soc = (soc_client_socket *) active_events[i].udata; // ready socket
+			soc_management_socket_entry *ready_entry = (soc_management_socket_entry *) active_events[i].udata; // ready entries
+			soc_client_socket *soc = ready_entry -> soc;
 
 			if (soc == NULL) continue; // defends against ghost pointer
 
 			if (active_events[i].flags & EV_EOF) { // check if the socket is closed
 				soc_client_socket_free(soc);
-				soc_management_withdraw_watch_socket(soc, unverified_queue_fd);
+				soc_management_withdraw_watch_socket(ready_entry, unverified_queue_fd);
 				continue;
 			}
 
@@ -155,35 +161,32 @@ void *soc_management_handshake(void *arg){
 			// ----- log the information -----
 			int module_name_length = (int) handshake_header.module_name_length;
 			// todo: check the size of the module_name_length and module_param_length
-			char module_name_length_str[65];
-			snprintf(module_name_length_str, sizeof(module_name_length_str), "Orchestrator - handshake - socket said its names is %d char long", module_name_length);
-			log_write(LOG_INFO, module_name_length_str);
+			snprintf(log_msg_buffer, sizeof(log_msg_buffer), "Orchestrator - handshake - socket at port %d | module_name_length = %d", ready_entry->local_port, module_name_length);
+			log_write(LOG_INFO, log_msg_buffer);
 
 			// ----- receive actual module name -----
-			char module_name[handshake_header.module_name_length + 1];
-			soc_read(soc, module_name, handshake_header.module_name_length);
+			ready_entry -> module_name = malloc(handshake_header.module_name_length + 1);
+			soc_read(soc, ready_entry -> module_name, handshake_header.module_name_length);
 			// todo: check if the reading is success
-			module_name[handshake_header.module_name_length] = '\0';
+			ready_entry -> module_name[handshake_header.module_name_length] = '\0';
 			// ----- log the information -----
-			char msg[29 + strlen(module_name)];
-			msg[0] = '\0';
-			strcat(msg, "client said module_name is: ");
-			strcat(msg, module_name);
-			log_write(LOG_INFO, msg);
+			sprintf(log_msg_buffer, "Orchestrator - handshake - socket at port %d | module_name = %s", ready_entry->local_port, ready_entry -> module_name);
+			log_write(LOG_INFO, log_msg_buffer);
 
 			// ----- put the socket into lookup map -----
-			soc_management_socket_entry *entry = malloc(sizeof(soc_management_socket_entry));
-			entry -> module_name = malloc(strlen(module_name) + 1);
-			strcpy(entry->module_name, module_name);
-			entry -> module_name[strlen(module_name)] = '\0';
-			entry -> soc = soc;
-			HASH_ADD_STR(service_map, module_name, entry);
+			HASH_ADD_STR(service_map, module_name, ready_entry);
+			sprintf(log_msg_buffer, "Orchestrator - handshake - %s | added to lookup map", ready_entry -> module_name);
+			log_write(LOG_INFO, log_msg_buffer);
 
 			// ----- remove the socket from unverified queue -----
-			soc_management_register_watch_socket(soc, verified_queue_fd);
+			soc_management_register_watch_socket(ready_entry, verified_queue_fd);
+			sprintf(log_msg_buffer, "Orchestrator - handshake - %s | add to verified kqueue", ready_entry -> module_name);
+			log_write(LOG_INFO, log_msg_buffer);
 
 			// ----- add the socket into verified queue -----
-			soc_management_withdraw_watch_socket(soc, unverified_queue_fd);
+			soc_management_withdraw_watch_socket(ready_entry, unverified_queue_fd);
+			sprintf(log_msg_buffer, "Orchestrator - handshake - %s | remove from unverified kqueue", ready_entry -> module_name);
+			log_write(LOG_INFO, log_msg_buffer);
 		}
 	}
 	return NULL;
@@ -200,7 +203,8 @@ void *soc_management_request_handler(void* arg) {
 
 		for (int i = 0; i < ready_count; i++) {
 			// ----- get data from kqueue -----
-			soc_client_socket *soc = (soc_client_socket *) active_events[i].udata;
+			soc_management_socket_entry *from_entry = (soc_management_socket_entry *) active_events[i].udata;
+			soc_client_socket *soc = from_entry -> soc;
 
 			// ----- read request header -----
 			soc_management_request_header header;
@@ -228,21 +232,22 @@ void *soc_management_request_handler(void* arg) {
 			sprintf(buffer, "module said: the body msg is '%s'", body);
 			log_write(LOG_INFO, buffer);
 
-			soc_management_socket_entry *entry;
+			soc_management_socket_entry *to_entry;
 
-			HASH_FIND_STR(service_map, to_module_name, entry);
+			HASH_FIND_STR(service_map, to_module_name, to_entry);
 			// todo: handle when no socket found
 			printf("retreated socket\n");
-			soc_write(entry->soc, &header.body_size, sizeof(header.body_size));
-			soc_write(entry->soc, body, header.body_size);
+			soc_write(to_entry->soc, &header.body_size, sizeof(header.body_size));
+			soc_write(to_entry->soc, body, header.body_size);
 		}
 	}
 	return NULL;
 }
 
+
 void *soc_management_acceptor(void *arg){
 	if (arg == NULL || unverified_queue_fd == -1) {
-		log_write(4, "Acceptor - unverified queue was not intialized or server socker file descriptor was NULL");
+		log_write(4, "Orchestrator - Acceptor - unverified queue was not intialized or server socker file descriptor was NULL");
 		return NULL;
 	}
 
@@ -250,17 +255,26 @@ void *soc_management_acceptor(void *arg){
 	soc_client_socket *client_soc = NULL;
 	int status = 0;
 
-	log_write(LOG_INFO, "Orchestrator - acceptor is up and running");
+	log_write(LOG_INFO, "Orchestrator - Acceptor - up and running");
 
 	while (1){
 		status = soc_create_accept_client(server_soc, &client_soc);
 		if (status == 1){
-			int push_status = soc_management_register_watch_socket(client_soc, unverified_queue_fd); // register the newly accepted socket with unverified queue
+			// ----- accept an incoming socket -----
+			// ----- prepare an entry to put int map -----
+			soc_management_socket_entry *entry = malloc(sizeof(soc_management_socket_entry));
+			entry -> soc = client_soc;
+			soc_get_connection_info(&client_soc, entry->peer_addr, &(entry->local_port));
+			// ----- register socket with unverified queue -----
+			int push_status = soc_management_register_watch_socket(entry, unverified_queue_fd);
 			if (push_status < 0) {
 				printf("WARNING: unverified queue full or error, drop the socket");
 				soc_client_socket_free(client_soc);
 			}
-			log_write(LOG_INFO, "Acceptor - accepted a socket");
+			// ----- log message -----
+			char buffer[131];
+			sprintf(buffer, "Orchestrator - Acceptor - accept a socket from %s operating on %d", entry -> peer_addr, entry -> local_port);
+			log_write(LOG_INFO, buffer);
 		} else if (status == -1) {
 			log_write(LOG_FATAL, "Acceptor - incorrect params");
 			break;
