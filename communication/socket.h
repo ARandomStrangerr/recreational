@@ -141,5 +141,14 @@ int soc_get_client_fd(const soc_client_socket *);
  */
 int soc_create_connect_client_socket(soc_client_socket **, SOC_PROTOCOL_FAMILY, SOC_ADDRESS_FAMILY, const char *, int);
 
-int soc_get_connection_info( soc_client_socket **, char *, int *);
+/**
+ * @brief add functionality to get peer machien and what port this socket is operated on
+ *
+ * @param ~ soc ~ client socket
+ * @param ~ addr ~ peer's address place holder
+ * @param ~ int ~ current machine port place holder
+ *
+ * @return 1 if the code success
+ */
+int soc_get_connection_info (soc_client_socket **, char *, int *);
 #endif
