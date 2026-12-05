@@ -20,6 +20,7 @@ struct soc_server_socket {
 struct soc_client_socket {
 	int socket_df;
 	SOC_ADDRESS_FAMILY address_type;
+	int non_block_status;
 };
 
 
@@ -279,6 +280,7 @@ int soc_create_connect_client_socket(soc_client_socket **soc, SOC_PROTOCOL_FAMIL
 	}
 	(*soc) -> socket_df = soc_df;
 	(*soc) -> address_type = soc_addr;
+	(*soc) -> non_block_status = 0;
 
 	return 1;
 }
