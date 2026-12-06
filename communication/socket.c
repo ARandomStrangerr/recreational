@@ -1,5 +1,4 @@
 #include "socket.h"
-#include <cerrno>
 #include <stdint.h>
 #include <sys/socket.h>
 #include <stddef.h>
@@ -321,7 +320,7 @@ int soc_read_nonblock (const soc_client_socket *soc, void *buffer, const size_t 
 
 	// ----- converting general pointer to bytes -----
 	uint8_t *byte_buffer = (uint8_t *) buffer;
-	while (received < data_len) {
+	while (*received < data_len) {
 		ssize_t n = read (soc->socket_df, byte_buffer + *received, data_len - *received);
 
 		// ----- keep reading until meet data_len or buffer is empty -----

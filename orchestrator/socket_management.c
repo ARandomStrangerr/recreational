@@ -248,6 +248,9 @@ void *soc_management_request_handler(void* arg) {
 
 
 void *soc_management_acceptor(void *arg){
+	char buffer[131];
+
+	// ----- check for params -----
 	if (arg == NULL || unverified_queue_fd == -1) {
 		log_write(4, "Orchestrator - Acceptor - unverified queue was not intialized or server socker file descriptor was NULL");
 		return NULL;
@@ -273,9 +276,12 @@ void *soc_management_acceptor(void *arg){
 				printf("WARNING: unverified queue full or error, drop the socket");
 				soc_client_socket_free(client_soc);
 			}
-			// ----- log message -----
-			char buffer[131];
-			sprintf(buffer, "Orchestrator - Acceptor - accept a socket from %s operating on %d", entry -> peer_addr, entry -> local_port);
+			sprintf(buffer, "Orchestrator - Acceptor - socket %s on %d | accepted", entry -> peer_addr, entry -> local_port);
+			log_write(LOG_INFO, buffer);
+
+			// ----- convert socket into non-block -----
+			soc_set_socket_nonblocking(client_soc);
+			sprintf(buffer, "Orchestrator - Acceptor - socket %s on %d | converted to non-block", entry -> peer_addr, entry -> local_port);
 			log_write(LOG_INFO, buffer);
 		} else if (status == -1) {
 			log_write(LOG_FATAL, "Acceptor - incorrect params");
