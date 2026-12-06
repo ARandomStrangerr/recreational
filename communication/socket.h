@@ -150,5 +150,17 @@ int soc_create_connect_client_socket(soc_client_socket **, SOC_PROTOCOL_FAMILY, 
  *
  * @return 1 if the code success
  */
-int soc_get_connection_info (soc_client_socket **, char *, int *);
+int soc_get_connection_info (soc_client_socket *, char *, int *);
+
+/**
+ * @brief set the socket into nonblocking
+ *
+ * @param ~ soc ~ socket to set to nonblocking
+ *
+ * @return 1 if the operation is success
+ * -1 if fail to get current flags for the socket
+ * -2 if fail to set non-blocking flag for the socket
+ */
+int soc_set_socket_nonblocking(soc_client_socket *);
+
 #endif

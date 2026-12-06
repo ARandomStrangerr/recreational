@@ -6,6 +6,7 @@
 #include <string.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <fcntl.h>
 
 
 struct soc_server_socket {
@@ -285,14 +286,29 @@ int soc_create_connect_client_socket(soc_client_socket **soc, SOC_PROTOCOL_FAMIL
 	return 1;
 }
 
-int soc_get_connection_info(soc_client_socket **soc, char *peer_addr, int *local_port) {
+int soc_get_connection_info(soc_client_socket *soc, char *peer_addr, int *local_port) {
 	struct sockaddr_in peer;
 	struct sockaddr_in local;
 	socklen_t peer_size = sizeof(peer);
 	socklen_t local_size = sizeof(local);
-	getpeername((*soc) -> socket_df, (struct sockaddr *)&peer, &peer_size);
-	getsockname((*soc) -> socket_df, (struct sockaddr *)&local, &local_size);
+	getpeername(soc -> socket_df, (struct sockaddr *)&peer, &peer_size);
+	getsockname(soc -> socket_df, (struct sockaddr *)&local, &local_size);
 	(*local_port) = ntohs(peer.sin_port);
 	inet_ntop(AF_INET, &peer.sin_addr, peer_addr, (size_t) 64);
+	return 1;
+}
+
+int soc_set_socket_nonblocking(soc_client_socket *soc) {
+	// ----- get the current flags of the socket -----
+	int flags = fcntl(soc->socket_df, F_GETFL);
+	if (flags == -1) return -1;
+
+	// ----- add non-blocking flag into the file descriptor
+	int status = fcntl(soc->socket_df, F_SETFL, flags | O_NONBLOCK);
+	if (status == -1) return -2;
+
+	// ----- update the status of non-block -----
+	soc->non_block_status = 1;
+
 	return 1;
 }
