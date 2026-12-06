@@ -266,7 +266,7 @@ void *soc_management_acceptor(void *arg){
 			// ----- prepare an entry to put int map -----
 			soc_management_socket_entry *entry = malloc(sizeof(soc_management_socket_entry));
 			entry -> soc = client_soc;
-			soc_get_connection_info(&client_soc, entry->peer_addr, &(entry->local_port));
+			soc_get_connection_info(client_soc, entry->peer_addr, &(entry->local_port));
 			// ----- register socket with unverified queue -----
 			int push_status = soc_management_register_watch_socket(entry, unverified_queue_fd);
 			if (push_status < 0) {
