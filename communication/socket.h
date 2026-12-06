@@ -70,11 +70,12 @@ int soc_create_accept_client(soc_server_socket *, soc_client_socket **);
  * @param data_len ~ number of byte of the data
  * @return 1 if the writing is completed -1 if there is error when we send the bytes
  */
-int soc_write(const soc_client_socket *, const void *, size_t);
+int soc_write(const soc_client_socket *, const void *, const size_t);
 
 /**
  * @brief read raw bytes from socket file descriptor.
- * return int because if fail to read return NULL could be anything: socket closed, other socket send null
+ * return int because if fail to read return NULL could be anything: socket closed, other socket send null.
+ * will block until read enough number of bytes
  *
  * @param soc_client_socket struct contains socket_df
  * @param buffer to write on
@@ -83,7 +84,7 @@ int soc_write(const soc_client_socket *, const void *, size_t);
  * -1 if the parametter check isn't qualified
  * -2 if socket is closed
  */
-int soc_read(const soc_client_socket *, void *, size_t);
+int soc_read(const soc_client_socket *, void *, const size_t);
 
 /**
  * @brief
@@ -162,5 +163,23 @@ int soc_get_connection_info (soc_client_socket *, char *, int *);
  * -2 if fail to set non-blocking flag for the socket
  */
 int soc_set_socket_nonblocking(soc_client_socket *);
+
+/**
+ * @brief read raw bytes from socket file descriptor.
+ * return int because if fail to read return NULL could be anything: socket closed, other socket send null.
+ * if bytes partiall arrive, will return with status code instead of blocking
+ *
+ * @param ~ soc_client_socket ~ struct contains socket_df
+ * @param ~ buffer ~ to write on
+ * @param ~ read_byte ~ number of byte to read
+ * @param ~ received ~ number of bytes has been received
+ *
+ * @return 1 if sucessfully read from the socket
+ * 2 try again at next kevent
+ * -1 if the parametter check isn't qualified
+ * -2 if socket is closed
+ * -3 if fail to read
+ */
+int soc_read_nonblock (const soc_client_socket *, void *, const size_t, size_t *);
 
 #endif

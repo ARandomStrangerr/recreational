@@ -1,4 +1,5 @@
 #include "socket.h"
+#include <cerrno>
 #include <stdint.h>
 #include <sys/socket.h>
 #include <stddef.h>
@@ -7,6 +8,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <fcntl.h>
+#include <errno.h>
 
 
 struct soc_server_socket {
@@ -165,7 +167,7 @@ int soc_write(const soc_client_socket *soc, const void* data, size_t data_len) {
 	return 1;
 }
 
-int soc_read(const soc_client_socket *soc, void *buffer, size_t data_len) {
+int soc_read(const soc_client_socket *soc, void *buffer, const size_t data_len) {
 	if (soc == NULL || buffer == NULL || data_len == 0) {
 		return -1;
 	}
@@ -310,5 +312,31 @@ int soc_set_socket_nonblocking(soc_client_socket *soc) {
 	// ----- update the status of non-block -----
 	soc->non_block_status = 1;
 
+	return 1;
+}
+
+int soc_read_nonblock (const soc_client_socket *soc, void *buffer, const size_t data_len, size_t *received) {
+	// ----- checking params -----
+	if (soc == NULL || buffer == NULL || soc->non_block_status != 1 || data_len < 1) return -1;
+
+	// ----- converting general pointer to bytes -----
+	uint8_t *byte_buffer = (uint8_t *) buffer;
+	while (received < data_len) {
+		ssize_t n = read (soc->socket_df, byte_buffer + *received, data_len - *received);
+
+		// ----- keep reading until meet data_len or buffer is empty -----
+		if (n > 0) {
+			received += (size_t) n;
+			continue;
+		}
+		// ----- the peer is closed -----
+		else if (n == 0) return -2;
+		// ----- inspect errno for interrupted by signal, immediate retry -----
+		else if (errno == EINTR) continue;
+		// ----- buffer is empty but received < data_length, continue on next kevent -----
+		else if (errno == EAGAIN || EAGAIN == EWOULDBLOCK) return 2;
+		// ----- in other case is just read error -----
+		else return -3;
+	}
 	return 1;
 }
