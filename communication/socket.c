@@ -325,7 +325,7 @@ int soc_read_nonblock (const soc_client_socket *soc, void *buffer, const size_t 
 
 		// ----- keep reading until meet data_len or buffer is empty -----
 		if (n > 0) {
-			received += (size_t) n;
+			*received += (size_t) n;
 			continue;
 		}
 		// ----- the peer is closed -----
