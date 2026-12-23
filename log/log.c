@@ -59,20 +59,20 @@ int log_write(log_level level, const char *msg, ...) {
 	 * after concat the prefix, log_msg = 'DEBUG - \0', length = 9 (account for null terminator)
 	 * after concat the msg, log_msg = 'DEBUG - ab\0', length = 11 (account for null terminator)
 	*/
-	char log_msg[9 + strlen(msg)];
+	char log_msg[17 + strlen(msg)];
 	log_msg[0] = '\0';
 	switch (level){
 		case LOG_DEBUG:
 			strcat(log_msg, "DEBUG - ");
 			break;
 		case LOG_INFO:
-			strcat(log_msg, "INFO - ");
+			strcat(log_msg, "\033[32mINFO\033[0m - ");
 			break;
 		case LOG_WARN:
-			strcat(log_msg, "WARN - ");
+			strcat(log_msg, "\033[33mWARN\033[0m - ");
 			break;
 		case LOG_ERROR:
-			strcat(log_msg, "ERROR - ");
+			strcat(log_msg, "\033[31mERROR\033[0m - ");
 			break;
 		case LOG_FATAL:
 			strcat(log_msg, "FATAL - ");
