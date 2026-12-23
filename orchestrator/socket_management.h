@@ -13,9 +13,6 @@ typedef struct __attribute__((__packed__)) {
 } soc_management_header;
 
 
-typedef struct soc_management_handshake_header soc_management_handshake_header;
-
-
 /**
  * @brief
  * initialize the unverified socket queue.
