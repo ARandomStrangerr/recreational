@@ -222,7 +222,11 @@ The broker currently forwards the raw payload bytes (`body_size` bytes) directly
 ## Acknowledgement
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 This documentation was generated with the help of AI, but the entire codebase was written by hand like a caveman.
 =======
 This documentation was generated with the help of AI, but the entire codebase was written by hand like a caveman.
 >>>>>>> 0039d64 (non-blocking socket message)
+=======
+This documentation was generated with the help of AI, but the entire codebase was written by hand like a caveman.
+>>>>>>> a136201 (rebase readme)
