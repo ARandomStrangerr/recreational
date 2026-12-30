@@ -419,8 +419,6 @@ void *soc_management_acceptor(void *arg){
 		status = soc_create_accept_client(server_soc, &client_soc);
 		if (status == 1){
 			// ----- accept an incoming socket -----
-			sprintf(buffer, "Orchestrator - Acceptor - socket %s on %d | accepted", entry -> peer_addr, entry -> local_port);
-			log_write(LOG_INFO, buffer);
 			// ----- prepare an entry to put int map -----
 			soc_management_socket_entry *entry = malloc(sizeof(soc_management_socket_entry));
 			entry->soc = client_soc;
@@ -428,6 +426,8 @@ void *soc_management_acceptor(void *arg){
 			entry->msg_size = sizeof(uint32_t); // data size of the first step is 4 bytes integer
 			entry->received = 0;
 			soc_get_connection_info(client_soc, entry->peer_addr, &(entry->local_port));
+			sprintf(buffer, "Orchestrator - Acceptor - socket %s on %d | accepted", entry -> peer_addr, entry -> local_port);
+			log_write(LOG_INFO, buffer);
 			// ----- convert socket into non-block -----
 			soc_set_socket_nonblocking(client_soc);
 			sprintf(buffer, "Orchestrator - Acceptor - socket %s on %d | converted to non-block", entry -> peer_addr, entry -> local_port);
