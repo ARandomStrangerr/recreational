@@ -284,6 +284,7 @@ void *soc_management_request_handler() {
 								uuid_generate(bin);
 								uuid_unparse_lower(bin, uuid_generated);
 								memcpy(from_entry->header.uuid, uuid_generated, 36);
+								soc_write(from_entry->soc, from_entry->header.uuid, 36);
 							}
 							from_entry->received = 0;
 							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | uuid = %s | status = %d | to_module_name_length = %d | body_length = %d", from_entry ->  module_name, from_entry->header.uuid , from_entry->header.status, from_entry->header.to_length, from_entry->header.body_size);
