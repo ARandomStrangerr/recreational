@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/event.h>
+#include <unistd.h>
 #include <uuid/uuid.h>
 #include "../structure/uthash.h"
 #include "../log/log.h"
@@ -69,7 +70,7 @@ int soc_management_initiate_verified_socket_queue() {
 
 
 /**
- * @bref
+ * @brief
  * helper function to put a socket into kqueue
  *
  * @param *soc socket to put in unverified queue
@@ -166,24 +167,37 @@ void *soc_management_handshake(void *arg){
 				// ----- case reading module name length -----
 				case SOC_MANAGEMENT_SOC_READ_CYCLE_MODULE_NAME_LENGTH:
 					stt = soc_read_nonblock(soc, &ready_entry->module_name_length, ready_entry->msg_size, &(ready_entry->received));
-					// finished reading case
-					if (stt == 1) {
-						ready_entry->module_name_length = ntohl(ready_entry->module_name_length);
-						free(ready_entry->msg);
-						ready_entry->module_name = malloc(ready_entry->module_name_length + 1);
-						ready_entry->received = 0;
-						ready_entry->stage = SOC_MANAGEMENT_SOC_READ_CYCLE_MODULE_NAME;
-						sprintf(log_msg_buffer, "Orchestrator - Handshake - %s:%d | received name length = %d", ready_entry->peer_addr, ready_entry->local_port, (int) ready_entry->module_name_length);
-						log_write(LOG_INFO, log_msg_buffer);
-					} else if (stt == 2) {
-						sprintf(log_msg_buffer, "Orchestrator - Handshake - %s:%d | Partially received module name length", ready_entry->peer_addr, ready_entry->local_port);
-						log_write(LOG_WARN, log_msg_buffer);
-					} else if (stt == -1) {
-
-					} else if (stt == -2) {
-
-					} else if (stt == -3) {
-
+					switch (stt) {
+						// ----- finished reading -----
+						case 1:
+							ready_entry->module_name_length = ntohl(ready_entry->module_name_length);
+							ready_entry->module_name = malloc(ready_entry->module_name_length + 1);
+							ready_entry->received = 0;
+							ready_entry->stage = SOC_MANAGEMENT_SOC_READ_CYCLE_MODULE_NAME;
+							sprintf(log_msg_buffer, "Orchestrator - Handshake - socket %s on %d | received name length = %d", ready_entry->peer_addr, ready_entry->local_port, (int) ready_entry->module_name_length);
+							log_write(LOG_INFO, log_msg_buffer);
+							break;
+						// ----- partially read -----
+						case 2:
+							sprintf(log_msg_buffer, "Orchestrator - Handshake - socket %s on %d | Partially received module name length", ready_entry->peer_addr, ready_entry->local_port);
+							log_write(LOG_WARN, log_msg_buffer);
+							break;
+						// ----- incorrect params -----
+						case -1:
+							sprintf(log_msg_buffer, "Orchestrator - Handshake - socket %s on %d | For some reason I wrote this code and somehow passed the wrong params 1", ready_entry ->peer_addr, ready_entry->local_port);
+							log_write(LOG_FATAL, log_msg_buffer);
+							exit(-1);
+							break;
+						// ----- peer closed -----
+						case -2:
+							sprintf(log_msg_buffer, "Orchestrator - Handshake - socket %s on %d | Client socket has been closed when reading module name length", ready_entry->peer_addr, ready_entry->local_port);
+							log_write(LOG_ERROR, log_msg_buffer);
+							soc_client_socket_free(ready_entry->soc);
+							soc_management_withdraw_watch_socket(ready_entry, unverified_queue_fd);
+							free(ready_entry);
+							break;
+						default:
+							break;
 					}
 					break;
 				// ----- reading module name -----
@@ -205,9 +219,22 @@ void *soc_management_handshake(void *arg){
 							break;
 						// ----- partially received message -----
 						case 2:
-							sprintf(log_msg_buffer, "Orchestrator - Handshake - %s:%d | Partially received module name", ready_entry->peer_addr, ready_entry->local_port);
+							sprintf(log_msg_buffer, "Orchestrator - Handshake - socket %s on %d | Partially received module name", ready_entry->peer_addr, ready_entry->local_port);
 							log_write(LOG_WARN, log_msg_buffer);
 							break;
+						// ------
+						case -1:
+							sprintf(log_msg_buffer, "Orchestrator - Handshake - socket %s on %d | For some reason I wrote this code and somehow passed the wrong params 2", ready_entry ->peer_addr, ready_entry->local_port);
+							log_write(LOG_FATAL, log_msg_buffer);
+							exit(-1);
+						case -2:
+							sprintf(log_msg_buffer, "Orchestrator - Handshake - socket %s on %d | Client socket has been closed when reading module name", ready_entry->peer_addr, ready_entry->local_port);
+							log_write(LOG_ERROR, log_msg_buffer);
+							soc_client_socket_free(ready_entry->soc);
+							free(ready_entry->module_name);
+							soc_management_withdraw_watch_socket(ready_entry, unverified_queue_fd);
+							free(ready_entry);
+							// free()
 						default:
 							break;
 					}
@@ -222,7 +249,7 @@ void *soc_management_handshake(void *arg){
 }
 
 
-void *soc_management_request_handler(void* arg) {
+void *soc_management_request_handler() {
 	// ----- msg log buffer declare -----
 	char log_msg_buffer[256];
 
@@ -262,6 +289,23 @@ void *soc_management_request_handler(void* arg) {
 							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | uuid = %s | status = %d | to_module_name_length = %d | body_length = %d", from_entry ->  module_name, from_entry->header.uuid , from_entry->header.status, from_entry->header.to_length, from_entry->header.body_size);
 							log_write(LOG_INFO, log_msg_buffer);
 							break;
+						case 2:
+							sprintf(log_msg_buffer, "Orchestrator - Request Handleer - %s | Partially received header", from_entry->module_name);
+							log_write(LOG_WARN, log_msg_buffer);
+							break;
+						case -1:
+							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | For some reason I wrote this code and somehow passed the wrong params 2", from_entry->module_name);
+							log_write(LOG_FATAL, log_msg_buffer);
+							exit(-1);
+						case -2:
+							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | Client socket has been closed when reading header", from_entry->module_name);
+							log_write(LOG_ERROR, log_msg_buffer);
+							soc_management_withdraw_watch_socket(from_entry, verified_queue_fd);
+							free(from_entry->module_name);
+							soc_client_socket_free(from_entry->soc);
+							HASH_DEL(service_map, from_entry);
+							free(from_entry);
+							break;
 						default:
 							break;
 					}
@@ -271,11 +315,31 @@ void *soc_management_request_handler(void* arg) {
 					stt = soc_read_nonblock(soc, from_entry->msg, from_entry->header.body_size, &from_entry->received);
 					switch (stt) {
 						case 1:
+							printf("HELLO`");
 							from_entry->msg[from_entry->header.body_size] = '\0';
 							from_entry->stage = SOC_MANAGEMENT_SOC_READ_CYCLE_TO_MODULE_NAME;
 							from_entry->received = 0;
 							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | body = %s", from_entry->header.uuid, from_entry->msg);
 							log_write(LOG_INFO, log_msg_buffer);
+							break;
+						case 2:
+							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | Partially received body", from_entry->header.uuid);
+							log_write(LOG_WARN, log_msg_buffer);
+							break;
+						case -1:
+							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | For some reason I wrote this code and somehow passed the wrong params 3", from_entry->module_name);
+							log_write(LOG_FATAL, log_msg_buffer);
+							exit(-1);
+							break;
+						case -2:
+							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | Client socket has been closed when reading body", from_entry->header.uuid);
+							log_write(LOG_ERROR, log_msg_buffer);
+							HASH_DEL(service_map, from_entry);
+							soc_management_withdraw_watch_socket(from_entry, verified_queue_fd);
+							soc_client_socket_free(from_entry->soc);
+							free(from_entry->msg);
+							free(from_entry->module_name);
+							free(from_entry);
 							break;
 						default:
 							break;
@@ -303,6 +367,25 @@ void *soc_management_request_handler(void* arg) {
 								sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | body is sent", from_entry->header.uuid);
 								log_write(LOG_INFO, log_msg_buffer);
 							}
+							break;
+						case 2:
+							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | Partially received to module name", from_entry->header.uuid);
+							log_write(LOG_WARN, log_msg_buffer);
+							break;
+						case -1:
+							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | For some reason I wrote this code and somehow passed the wrong params 4", from_entry->module_name);
+							log_write(LOG_FATAL, log_msg_buffer);
+							exit(-1);
+							break;
+						case -2:
+							sprintf(log_msg_buffer, "Orchestrator - Request Handler - %s | Client socket has been closed when reading to module name", from_entry->header.uuid);
+							log_write(LOG_ERROR, log_msg_buffer);
+							HASH_DEL(service_map, from_entry);
+							soc_management_withdraw_watch_socket(from_entry, verified_queue_fd);
+							soc_client_socket_free(from_entry->soc);
+							free(from_entry->msg);
+							free(from_entry->module_name);
+							free(from_entry);
 							break;
 						default:
 							break;
@@ -336,27 +419,26 @@ void *soc_management_acceptor(void *arg){
 		status = soc_create_accept_client(server_soc, &client_soc);
 		if (status == 1){
 			// ----- accept an incoming socket -----
+			sprintf(buffer, "Orchestrator - Acceptor - socket %s on %d | accepted", entry -> peer_addr, entry -> local_port);
+			log_write(LOG_INFO, buffer);
 			// ----- prepare an entry to put int map -----
 			soc_management_socket_entry *entry = malloc(sizeof(soc_management_socket_entry));
 			entry->soc = client_soc;
 			entry->stage = SOC_MANAGEMENT_SOC_READ_CYCLE_MODULE_NAME_LENGTH;
 			entry->msg_size = sizeof(uint32_t); // data size of the first step is 4 bytes integer
 			entry->received = 0;
-			entry->msg = malloc(sizeof(uint8_t) * 4);
 			soc_get_connection_info(client_soc, entry->peer_addr, &(entry->local_port));
+			// ----- convert socket into non-block -----
+			soc_set_socket_nonblocking(client_soc);
+			sprintf(buffer, "Orchestrator - Acceptor - socket %s on %d | converted to non-block", entry -> peer_addr, entry -> local_port);
+			log_write(LOG_INFO, buffer);
 			// ----- register socket with unverified queue -----
 			int push_status = soc_management_register_watch_socket(entry, unverified_queue_fd);
 			if (push_status < 0) {
 				printf("WARNING: unverified queue full or error, drop the socket");
 				soc_client_socket_free(client_soc);
 			}
-			sprintf(buffer, "Orchestrator - Acceptor - socket %s on %d | accepted", entry -> peer_addr, entry -> local_port);
-			log_write(LOG_INFO, buffer);
 
-			// ----- convert socket into non-block -----
-			soc_set_socket_nonblocking(client_soc);
-			sprintf(buffer, "Orchestrator - Acceptor - socket %s on %d | converted to non-block", entry -> peer_addr, entry -> local_port);
-			log_write(LOG_INFO, buffer);
 		} else if (status == -1) {
 			log_write(LOG_FATAL, "Acceptor - incorrect params");
 			break;

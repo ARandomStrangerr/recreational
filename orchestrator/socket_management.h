@@ -64,6 +64,6 @@ void *soc_management_acceptor(void *);
  * function complies with thread signature.
  * this function will handle request from registered sockets.
  */
-void *soc_management_request_handler(void *);
+void *soc_management_request_handler();
 
 #endif
